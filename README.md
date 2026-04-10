@@ -458,6 +458,85 @@ sudo journalctl -u a1-provisioner.service -f
 - 정책 전파 지연
 - 리전에 A1 여유 없음
 
+## 과금과 리전 FAQ
+
+아래 내용은 2026-04-10 기준 Oracle 공식 문서를 바탕으로 정리했다.
+
+### 카드 등록만 하면 바로 돈이 나가나
+
+아니다.
+
+- Oracle Cloud Free Tier 가입 과정에서 카드 등록은 보통 본인확인과 승인 보류 용도다.
+- 문서 기준으로 이 보류 금액은 실제 청구가 아니고, 보통 며칠 안에 해제된다.
+- Oracle도 "계정을 업그레이드하지 않으면 카드에 청구되지 않는다"고 안내한다.
+
+즉 카드 등록 자체와 실제 과금은 다르게 봐야 한다.
+
+### A1을 만들면 무조건 과금되나
+
+아니다. Always Free 한도 안이면 무료다.
+
+- `VM.Standard.A1.Flex`는 Always Free 대상이다.
+- Always Free 한도는 총 `4 OCPU / 24 GB RAM`이다.
+- 부트 볼륨과 블록 볼륨 총합 `200 GB`도 같이 맞춰야 한다.
+
+다만 아래 경우에는 과금될 수 있다.
+
+- Always Free 한도 초과
+- 홈 리전이 아닌 곳에서 Always Free 대상이 아닌 방식으로 생성
+- 추가 스토리지, 백업, 다른 유료 리소스를 함께 사용
+
+### Pay As You Go로 업그레이드하면 A1도 무조건 과금되나
+
+아니다.
+
+- Pay As You Go로 업그레이드해도 Always Free 리소스는 계속 무료로 사용할 수 있다.
+- 실제 청구는 Always Free 한도를 넘는 사용량이나 유료 리소스에서 발생한다.
+
+즉 `PAYG = 무조건 과금 시작`은 아니다. 다만 업그레이드 후에는 유료 리소스 생성이 쉬워지므로 설정을 더 조심해야 한다.
+
+### 홈 리전을 바꿔서 A1을 만들 수 있나
+
+안 된다.
+
+- OCI tenancy의 home region은 가입 시 정해진다.
+- tenancy가 만들어진 뒤에는 home region을 변경할 수 없다.
+- Always Free compute는 home region에서 만드는 것이 기준이다.
+
+즉 현재 home region에 A1 여유가 없다고 해서, 기존 tenancy의 home region 자체를 다른 리전으로 바꾸는 방식은 쓸 수 없다.
+
+### Pay As You Go 업그레이드 후 다른 리전에 만들면 무료인가
+
+보통 그렇게 보면 안 된다.
+
+- PAYG 업그레이드 후 다른 리전을 추가로 구독해서 그 리전에 리소스를 만들 수는 있다.
+- 하지만 Always Free A1은 home region 기준으로 봐야 한다.
+- 따라서 다른 리전에 만든 A1은 무료 보장이 없고, 유료 리소스로 처리될 가능성을 전제로 생각하는 편이 안전하다.
+
+### `Out of host capacity`가 뜨면 Pay As You Go로 업그레이드하면 바로 해결되나
+
+보장되지는 않는다.
+
+- Oracle 문서에서 이 오류는 Always Free shape의 일시적인 호스트 용량 부족으로 설명된다.
+- 문서가 안내하는 대응은 다음과 같다.
+  - 다른 Availability Domain에서 재시도
+  - 잠시 기다렸다가 재시도
+  - Pay As You Go 또는 다른 유료 계정으로 업그레이드
+
+중요한 점:
+
+- PAYG 업그레이드는 생성 성공 확률을 높일 수는 있다.
+- 하지만 같은 리전과 같은 shape에 실제 물리 용량이 없으면 여전히 실패할 수 있다.
+- 즉 `PAYG 업그레이드 = 즉시 생성 보장`으로 이해하면 안 된다.
+
+실무적으로는 아래 순서가 안전하다.
+
+1. 다른 AD에서 재시도
+2. 더 작은 A1 스펙으로 재시도
+3. 시간대를 바꿔 재시도
+4. 그래도 막히면 PAYG 업그레이드 후 다시 시도
+5. 그래도 안 되면 해당 리전의 A1 capacity 자체가 부족한 상황으로 본다
+
 ### SSH 접속이 안 됨
 
 확인:
@@ -494,3 +573,12 @@ sudo journalctl -u a1-provisioner.service -f
 - 개인키는 절대 공유하지 않는다.
 - API signing private key는 서버 접속용 SSH 키와 다르다.
 - `.env`에는 개인 환경 값이 들어가므로 레포에 올리지 않는다.
+
+## 참고 문서
+
+- [OCI Free Tier](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm)
+- [Always Free Resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+- [Managing Account Upgrades and Payment Method](https://docs.oracle.com/en-us/iaas/Content/Billing/Tasks/changingpaymentmethod.htm)
+- [Managing Regions](https://docs.oracle.com/en-us/iaas/Content/Identity/Tasks/managingregions.htm)
+- [Regions and Availability Domains](https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm)
+- [Oracle Cloud Free Tier FAQ](https://www.oracle.com/cloud/free/faq/)
