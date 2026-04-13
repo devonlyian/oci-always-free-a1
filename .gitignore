@@ -5,3 +5,5 @@ docs/superpowers/
 terraform/.terraform/
 terraform/terraform.tfstate
 terraform/terraform.tfstate.*
+AGENTS.md
+CLAUDE.md
